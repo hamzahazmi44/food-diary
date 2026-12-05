@@ -21,7 +21,7 @@ button:focus-visible,input:focus-visible{outline:4px solid #e0a100;outline-offse
 .grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
 .dow{text-align:center;font-weight:700;color:var(--mute);font-size:16px;padding:4px 0}
 .day{min-height:64px;padding:4px 2px;border:2px solid var(--line);background:var(--card);color:var(--ink);font-weight:700;display:flex;flex-direction:column;align-items:center;justify-content:center;border-radius:12px;line-height:1.1}
-.day small{font-size:12px;font-weight:400;color:var(--mute);margin-top:2px}
+.day small{font-size:11px;font-weight:400;color:var(--mute);margin-top:2px}
 .day.today{background:var(--today);border-color:var(--green)}
 .day.has{border-color:var(--green)}
 .blank{visibility:hidden}
@@ -34,7 +34,7 @@ button:focus-visible,input:focus-visible{outline:4px solid #e0a100;outline-offse
 .f{display:flex;gap:8px;flex-wrap:wrap;align-items:end}
 label{display:block;font-size:16px;color:var(--mute)}
 input{font:inherit;width:100%;min-height:56px;padding:8px 12px;border:2px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink)}
-.n{flex:1 1 220px}.c{flex:0 0 130px}
+.n{flex:1 1 100%}.c,.g{flex:1 1 120px}
 .del{border-color:var(--del);color:var(--del);flex:0 0 auto}
 .add{display:flex;gap:10px;margin:14px 0}.add button{flex:1}
 .total{font-size:26px;font-weight:700;text-align:center;padding:14px;border:3px solid var(--green);border-radius:14px;margin-top:10px}
@@ -45,6 +45,7 @@ try{data=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){data={}}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(data))}catch(e){}}
 function key(y,m,d){return y+"-"+String(m+1).padStart(2,"0")+"-"+String(d).padStart(2,"0")}
 function tot(k){return(data[k]||[]).reduce(function(s,e){return s+(+e.cal||0)},0)}
+function pro(k){return Math.round((data[k]||[]).reduce(function(s,e){return s+(+e.pro||0)},0)*10)/10}
 function esc(s){return String(s).replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;")}
 var M=["January","February","March","April","May","June","July","August","September","October","November","December"];
 function render(){view?day():cal()}
@@ -54,8 +55,8 @@ function cal(){
  ["Su","Mo","Tu","We","Th","Fr","Sa"].forEach(function(d){h+='<div class="dow">'+d+"</div>"});
  for(var i=0;i<first;i++)h+='<div class="blank"></div>';
  for(var d=1;d<=n;d++){var k=key(y,m,d),c=tot(k),has=(data[k]||[]).length;
-  h+='<button class="day'+(k==tk?" today":"")+(has?" has":"")+'" onclick="openDay(\''+k+'\')" aria-label="'+M[m]+" "+d+(has?", "+c+" calories":"")+'">'+d+(has?"<small>"+c+"</small>":"")+"</button>"}
- h+='</div><p class="hint">Tap a day to write down what you ate and drank. Numbers under a date are total calories.</p><button onclick="goToday()">Go to today</button>';
+  h+='<button class="day'+(k==tk?" today":"")+(has?" has":"")+'" onclick="openDay(\''+k+'\')" aria-label="'+M[m]+" "+d+(has?", "+c+" calories, "+pro(k)+" grams protein":"")+'">'+d+(has?"<small>"+c+" cal</small><small>"+pro(k)+" g</small>":"")+"</button>"}
+ h+='</div><p class="hint">Tap a day to write down what you ate and drank. Under a date you will see total calories and grams of protein.</p><button onclick="goToday()">Go to today</button>';
  app.innerHTML=h}
 function mv(x){cur.setMonth(cur.getMonth()+x);render()}
 function goToday(){cur=new Date();cur.setDate(1);render()}
@@ -65,11 +66,12 @@ function day(){
  var p=view.split("-"),dt=new Date(p[0],p[1]-1,p[2]),list=data[view]||[];
  var h='<div class="top"><button onclick="back()">&#8249; Back</button></div><h1>'+dt.toLocaleDateString(undefined,{weekday:"long",month:"long",day:"numeric"})+"</h1>";
  if(!list.length)h+='<p class="hint">Nothing written yet. Tap a button below to add something.</p>';
- list.forEach(function(e,i){h+='<div class="row '+e.type+'"><b>'+(e.type=="food"?"Food":"Drink")+'</b><div class="f"><div class="n"><label>What was it?</label><input value="'+esc(e.name)+'" oninput="upd('+i+',\'name\',this.value)" placeholder="'+(e.type=="food"?"e.g. Oatmeal":"e.g. Tea with milk")+'"></div><div class="c"><label>Calories</label><input type="number" inputmode="numeric" min="0" value="'+esc(e.cal)+'" oninput="upd('+i+',\'cal\',this.value)" placeholder="0"></div><button class="del" onclick="rm('+i+')">Remove</button></div></div>'});
- h+='<div class="add"><button class="p" onclick="add(\'food\')">+ Add food</button><button class="p" onclick="add(\'drink\')">+ Add drink</button></div><div class="total" id="tot">Total: '+tot(view)+' calories</div>';
+ list.forEach(function(e,i){h+='<div class="row '+e.type+'"><b>'+(e.type=="food"?"Food":"Drink")+'</b><div class="f"><div class="n"><label>What was it?</label><input value="'+esc(e.name)+'" oninput="upd('+i+',\'name\',this.value)" placeholder="'+(e.type=="food"?"e.g. Oatmeal":"e.g. Tea with milk")+'"></div><div class="c"><label>Calories</label><input type="number" inputmode="numeric" min="0" value="'+esc(e.cal||"")+'" oninput="upd('+i+',\'cal\',this.value)" placeholder="0"></div><div class="g"><label>Protein (g)</label><input type="number" inputmode="decimal" min="0" step="any" value="'+esc(e.pro||"")+'" oninput="upd('+i+',\'pro\',this.value)" placeholder="0"></div><button class="del" onclick="rm('+i+')">Remove</button></div></div>'});
+ h+='<div class="add"><button class="p" onclick="add(\'food\')">+ Add food</button><button class="p" onclick="add(\'drink\')">+ Add drink</button></div><div class="total" id="tot">'+totTxt()+'</div>';
  app.innerHTML=h}
-function add(t){(data[view]=data[view]||[]).push({type:t,name:"",cal:""});save();day();var ins=document.querySelectorAll(".n input");ins[ins.length-1].focus()}
-function upd(i,f,v){data[view][i][f]=v;save();document.getElementById("tot").textContent="Total: "+tot(view)+" calories"}
+function totTxt(){return"Total: "+tot(view)+" calories<br>"+pro(view)+" g protein"}
+function add(t){(data[view]=data[view]||[]).push({type:t,name:"",cal:"",pro:""});save();day();var ins=document.querySelectorAll(".n input");ins[ins.length-1].focus()}
+function upd(i,f,v){data[view][i][f]=v;save();document.getElementById("tot").innerHTML=totTxt()}
 function rm(i){if(confirm("Remove this item?")){data[view].splice(i,1);if(!data[view].length)delete data[view];save();day()}}
 var app=document.getElementById("app"),dp=null,ib=document.getElementById("inst");
 addEventListener("beforeinstallprompt",function(e){e.preventDefault();dp=e;ib.hidden=false});
