@@ -34,9 +34,10 @@ button:focus-visible,input:focus-visible{outline:4px solid #e0a100;outline-offse
 .f{display:flex;gap:8px;flex-wrap:wrap;align-items:end}
 label{display:block;font-size:16px;color:var(--mute)}
 input{font:inherit;width:100%;min-height:56px;padding:8px 12px;border:2px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink)}
-.n{flex:1 1 100%}.c,.g{flex:1 1 120px}
+.n{flex:1 1 100%}.c,.g{flex:1 1 40%}
 .del{border-color:var(--del);color:var(--del);flex:0 0 auto}
 .add{display:flex;gap:10px;margin:14px 0}.add button{flex:1}
+.stat{display:flex;justify-content:space-between;align-items:baseline;padding:12px 14px;border:2px solid var(--line);border-radius:14px;background:var(--card);margin:8px 0;font-size:22px}.stat b{font-size:28px;color:var(--green)}.rg{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}.rg button{flex:1 1 30%}.dt{display:flex;gap:10px;flex-wrap:wrap;margin:10px 0}.dt div{flex:1 1 180px}.note{color:var(--mute);font-size:18px;margin:8px 0}
 .total{font-size:26px;font-weight:700;text-align:center;padding:14px;border:3px solid var(--green);border-radius:14px;margin-top:10px}
 </style></head><body><main><div id="app"></div><button id="inst" class="p" hidden style="width:100%;margin-top:14px">Install this app on my phone</button></main>
 <script>
@@ -45,10 +46,11 @@ try{data=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){data={}}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(data))}catch(e){}}
 function key(y,m,d){return y+"-"+String(m+1).padStart(2,"0")+"-"+String(d).padStart(2,"0")}
 function tot(k){return(data[k]||[]).reduce(function(s,e){return s+(+e.cal||0)},0)}
-function pro(k){return Math.round((data[k]||[]).reduce(function(s,e){return s+(+e.pro||0)},0)*10)/10}
+function sm(k,f){return Math.round((data[k]||[]).reduce(function(s,e){return s+(+e[f]||0)},0)*10)/10}
+function pro(k){return sm(k,"pro")}
 function esc(s){return String(s).replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;")}
 var M=["January","February","March","April","May","June","July","August","September","October","November","December"];
-function render(){view?day():cal()}
+function render(){view?day():mode=="avg"?avgPage():cal()}
 function cal(){
  var y=cur.getFullYear(),m=cur.getMonth(),first=new Date(y,m,1).getDay(),n=new Date(y,m+1,0).getDate(),t=new Date(),tk=key(t.getFullYear(),t.getMonth(),t.getDate());
  var h='<h1>My Food Diary</h1><div class="nav"><button aria-label="Previous month" onclick="mv(-1)">&#8249;</button><h2>'+M[m]+" "+y+'</h2><button aria-label="Next month" onclick="mv(1)">&#8250;</button></div><div class="grid">';
@@ -56,23 +58,41 @@ function cal(){
  for(var i=0;i<first;i++)h+='<div class="blank"></div>';
  for(var d=1;d<=n;d++){var k=key(y,m,d),c=tot(k),has=(data[k]||[]).length;
   h+='<button class="day'+(k==tk?" today":"")+(has?" has":"")+'" onclick="openDay(\''+k+'\')" aria-label="'+M[m]+" "+d+(has?", "+c+" calories, "+pro(k)+" grams protein":"")+'">'+d+(has?"<small>"+c+" cal</small><small>"+pro(k)+" g</small>":"")+"</button>"}
- h+='</div><p class="hint">Tap a day to write down what you ate and drank. Under a date you will see total calories and grams of protein.</p><button onclick="goToday()">Go to today</button>';
+ h+='</div><p class="hint">Tap a day to write down what you ate and drank. Under a date you will see total calories and grams of protein. Tap a day to see carbs and fat too.</p><button onclick="goToday()">Go to today</button><button class="p" style="width:100%;margin-top:10px" onclick="openAvg()">See my averages</button>';
  app.innerHTML=h}
 function mv(x){cur.setMonth(cur.getMonth()+x);render()}
 function goToday(){cur=new Date();cur.setDate(1);render()}
 function openDay(k){view=k;render();scrollTo(0,0)}
-function back(){view=null;render()}
+function back(){view=null;mode=null;render()}
 function day(){
  var p=view.split("-"),dt=new Date(p[0],p[1]-1,p[2]),list=data[view]||[];
  var h='<div class="top"><button onclick="back()">&#8249; Back</button></div><h1>'+dt.toLocaleDateString(undefined,{weekday:"long",month:"long",day:"numeric"})+"</h1>";
  if(!list.length)h+='<p class="hint">Nothing written yet. Tap a button below to add something.</p>';
- list.forEach(function(e,i){h+='<div class="row '+e.type+'"><b>'+(e.type=="food"?"Food":"Drink")+'</b><div class="f"><div class="n"><label>What was it?</label><input value="'+esc(e.name)+'" oninput="upd('+i+',\'name\',this.value)" placeholder="'+(e.type=="food"?"e.g. Oatmeal":"e.g. Tea with milk")+'"></div><div class="c"><label>Calories</label><input type="number" inputmode="numeric" min="0" value="'+esc(e.cal||"")+'" oninput="upd('+i+',\'cal\',this.value)" placeholder="0"></div><div class="g"><label>Protein (g)</label><input type="number" inputmode="decimal" min="0" step="any" value="'+esc(e.pro||"")+'" oninput="upd('+i+',\'pro\',this.value)" placeholder="0"></div><button class="del" onclick="rm('+i+')">Remove</button></div></div>'});
+ list.forEach(function(e,i){h+='<div class="row '+e.type+'"><b>'+(e.type=="food"?"Food":"Drink")+'</b><div class="f"><div class="n"><label>What was it?</label><input value="'+esc(e.name)+'" oninput="upd('+i+',\'name\',this.value)" placeholder="'+(e.type=="food"?"e.g. Oatmeal":"e.g. Tea with milk")+'"></div><div class="c"><label>Calories</label><input type="number" inputmode="numeric" min="0" value="'+esc(e.cal||"")+'" oninput="upd('+i+',\'cal\',this.value)" placeholder="0"></div><div class="g"><label>Protein (g)</label><input type="number" inputmode="decimal" min="0" step="any" value="'+esc(e.pro||"")+'" oninput="upd('+i+',\'pro\',this.value)" placeholder="0"></div><div class="g"><label>Carbs (g)</label><input type="number" inputmode="decimal" min="0" step="any" value="'+esc(e.carb||"")+'" oninput="upd('+i+',\'carb\',this.value)" placeholder="0"></div><div class="g"><label>Fat (g)</label><input type="number" inputmode="decimal" min="0" step="any" value="'+esc(e.fat||"")+'" oninput="upd('+i+',\'fat\',this.value)" placeholder="0"></div><button class="del" onclick="rm('+i+')">Remove</button></div></div>'});
  h+='<div class="add"><button class="p" onclick="add(\'food\')">+ Add food</button><button class="p" onclick="add(\'drink\')">+ Add drink</button></div><div class="total" id="tot">'+totTxt()+'</div>';
  app.innerHTML=h}
-function totTxt(){return"Total: "+tot(view)+" calories<br>"+pro(view)+" g protein"}
-function add(t){(data[view]=data[view]||[]).push({type:t,name:"",cal:"",pro:""});save();day();var ins=document.querySelectorAll(".n input");ins[ins.length-1].focus()}
+function totTxt(){return"Total: "+tot(view)+" calories<br><span style=\"font-size:20px\">Protein "+sm(view,"pro")+" g &middot; Carbs "+sm(view,"carb")+" g &middot; Fat "+sm(view,"fat")+" g</span>"}
+function add(t){(data[view]=data[view]||[]).push({type:t,name:"",cal:"",pro:"",carb:"",fat:""});save();day();var ins=document.querySelectorAll(".n input");ins[ins.length-1].focus()}
 function upd(i,f,v){data[view][i][f]=v;save();document.getElementById("tot").innerHTML=totTxt()}
 function rm(i){if(confirm("Remove this item?")){data[view].splice(i,1);if(!data[view].length)delete data[view];save();day()}}
+var mode=null,rng={from:"",to:""};
+function iso(d){return key(d.getFullYear(),d.getMonth(),d.getDate())}
+function qr(n){var t=new Date(),f=new Date();f.setDate(t.getDate()-(n-1));rng.from=iso(f);rng.to=iso(t);avgPage()}
+function qm(){var t=new Date();rng.from=key(t.getFullYear(),t.getMonth(),1);rng.to=iso(t);avgPage()}
+function openAvg(){mode="avg";if(!rng.from)qr(7);else avgPage();scrollTo(0,0)}
+function avgPage(){
+ var h='<div class="top"><button onclick="back()">&#8249; Back</button></div><h1>My Averages</h1><div class="rg"><button onclick="qr(7)">Last 7 days</button><button onclick="qr(30)">Last 30 days</button><button onclick="qm()">This month</button></div><div class="dt"><div><label>From</label><input type="date" value="'+rng.from+'" onchange="rng.from=this.value;showAvg()"></div><div><label>To</label><input type="date" value="'+rng.to+'" onchange="rng.to=this.value;showAvg()"></div></div><div id="res"></div>';
+ app.innerHTML=h;showAvg()}
+function showAvg(){
+ var el=document.getElementById("res");
+ if(!rng.from||!rng.to){el.innerHTML='<p class="note">Choose a start and end date.</p>';return}
+ if(rng.from>rng.to){el.innerHTML='<p class="note">The start date must come before the end date.</p>';return}
+ var n=0,t={cal:0,pro:0,carb:0,fat:0};
+ Object.keys(data).forEach(function(k){if(k>=rng.from&&k<=rng.to&&data[k].length){n++;t.cal+=tot(k);t.pro+=sm(k,"pro");t.carb+=sm(k,"carb");t.fat+=sm(k,"fat")}});
+ var all=Math.round((new Date(rng.to)-new Date(rng.from))/864e5)+1;
+ if(!n){el.innerHTML='<p class="note">Nothing was written down on these dates.</p>';return}
+ function a(v,d){return Math.round(v/n*d)/d}
+ el.innerHTML='<p class="note">Average per day, over the '+n+' day'+(n==1?"":"s")+' you wrote down (out of '+all+' in this period). Days with nothing written are left out.</p><div class="stat">Calories<b>'+a(t.cal,1)+'</b></div><div class="stat">Protein<b>'+a(t.pro,10)+' g</b></div><div class="stat">Carbs<b>'+a(t.carb,10)+' g</b></div><div class="stat">Fat<b>'+a(t.fat,10)+' g</b></div>'}
 var app=document.getElementById("app"),dp=null,ib=document.getElementById("inst");
 addEventListener("beforeinstallprompt",function(e){e.preventDefault();dp=e;ib.hidden=false});
 ib.onclick=function(){if(dp){dp.prompt();dp.userChoice.then(function(){dp=null;ib.hidden=true})}};
